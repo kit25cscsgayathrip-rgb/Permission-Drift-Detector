@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permission Drift Detector — Enhanced Prototype</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d2d;--panel2:#172438;--ink:#edf4fb;--muted:#9aabc0;--line:#2a3a50;--accent:#4dd0e1;--red:#ff6b75;--amber:#ffc36b;--green:#65d6a4;--shadow:0 14px 34px #0003}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% -20%,#12334a 0,transparent 35%),var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
+main{max-width:1180px;margin:auto;padding:26px 20px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+h1{font-size:clamp(24px,4vw,34px);margin:0;letter-spacing:-.7px}h2{font-size:16px;margin:0 0 14px}.sub,.muted{color:var(--muted)}.sub{margin:5px 0 0}.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);padding:6px 10px;border-radius:999px;color:var(--muted);font-size:12px}.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}.dot.off{background:var(--amber)}
+.actions,.button-row{display:flex;gap:9px;flex-wrap:wrap}button,select,input{font:inherit}button{border:1px solid var(--line);border-radius:9px;padding:9px 13px;background:#1b2b40;color:var(--ink);cursor:pointer;transition:.15s}button:hover{border-color:var(--accent);transform:translateY(-1px)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.primary{background:#0e5264;border-color:#237b8d}.danger{border-color:#7b3540;background:#3a202b}.good{border-color:#28654f;background:#18392f}.small{padding:6px 9px;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}.metric,.panel{background:linear-gradient(145deg,var(--panel),#111b2a);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.metric{padding:15px}.metric span{display:block;color:var(--muted);font-size:12px}.metric strong{display:block;font-size:28px;margin-top:5px}.metric em{font-style:normal;font-size:11px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:1.05fr .95fr;gap:14px}.panel{padding:17px;min-width:0}.panel.full{grid-column:1/-1}.event-list{display:grid;gap:8px;max-height:390px;overflow:auto;padding-right:3px}.event{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;width:100%;padding:11px;background:var(--panel2)}.event[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.event strong{display:block;font-size:13px}.event small{color:var(--muted)}.risk{font-weight:700;font-size:11px;border-radius:6px;padding:4px 7px;white-space:nowrap}.High{color:var(--red);background:#4b202b}.Medium{color:var(--amber);background:#49371c}.Low{color:var(--green);background:#193d31}
+.field{display:grid;gap:5px;margin:10px 0;color:var(--muted);font-size:12px}.field select{width:100%;padding:10px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px}.checks{display:flex;gap:18px;flex-wrap:wrap;margin:13px 0;color:var(--muted)}.checks label{display:flex;align-items:center;gap:7px}.trace{list-style:none;padding:0;margin:0;counter-reset:step}.trace li{position:relative;padding:0 0 16px 35px;border-left:1px solid var(--line);margin-left:12px}.trace li:last-child{border:0;padding-bottom:0}.trace li:before{counter-increment:step;content:counter(step);position:absolute;left:-13px;top:0;width:25px;height:25px;display:grid;place-items:center;background:#19384a;border:1px solid #286276;border-radius:50%;font-size:11px;color:var(--accent)}.trace b{display:block}.trace span{color:var(--muted);font-size:12px}
+.scoreline{display:flex;align-items:end;gap:12px}.score{font-size:42px;font-weight:750;line-height:1}.meter{height:9px;background:#26364a;border-radius:20px;overflow:hidden;margin:12px 0}.meter i{display:block;height:100%;border-radius:20px}.reason{padding-left:18px;color:var(--muted)}.reason li{margin:6px 0}.reason b{color:var(--ink)}.explain{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:11px;margin-top:12px;font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}.table-wrap{overflow:auto}.empty{color:var(--muted);font-size:13px;padding:12px 0}.log-item{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.log-item:last-child{border:0}.log-item small{color:var(--muted)}.foot{margin-top:18px;color:var(--muted);font-size:11px;text-align:center}
+@media(max-width:760px){main{padding:18px 13px 35px}.cards{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.panel.full{grid-column:auto}.top{align-items:flex-start}.actions{width:100%}.actions button{flex:1}}
+</style>
+</head>
+<body><main>
+<header class="top">
+ <div><h1>Permission Drift Detector</h1><p class="sub">Intelligent monitoring of unusual cloud IAM permission changes</p></div>
+ <div class="actions"><span class="pill"><i id="statusDot" class="dot"></i><span id="statusText">Monitoring active</span></span><button id="toggle" class="primary">Pause monitoring</button><button id="reset">Reset demo</button></div>
+</header>
+<div class="pill" style="margin-top:12px">DEMO MODE · Simulated cloud IAM events · No real cloud account connected</div>
+<section class="cards" aria-label="Dashboard summary">
+ <div class="metric"><span>Events analyzed</span><strong id="mTotal">0</strong><em>Since demo started</em></div>
+ <div class="metric"><span>High-risk alerts</span><strong id="mHigh">0</strong><em>Require urgent review</em></div>
+ <div class="metric"><span>Unreviewed drift</span><strong id="mDrift">0</strong><em>Outside approved baseline</em></div>
+ <div class="metric"><span>Changes revoked</span><strong id="mRevoked">0</strong><em>Review decisions</em></div>
+</section>
+<div class="layout">
+ <section class="panel"><h2>Permission change events</h2><div id="eventList" class="event-list"></div></section>
+ <section class="panel"><h2>Simulate a permission change</h2>
+  <label class="field">User / role<select id="user"></select></label>
+  <label class="field">Permission being added<select id="permission"></select></label>
+  <label class="field">Change time<select id="hour"><option value="11">11:00 · Office hours</option><option value="2">02:00 · Night</option><option value="23">23:00 · Late night</option></select></label>
+  <div class="checks"><label><input type="checkbox" id="ticket"> Approved ticket exists</label><label><input type="checkbox" id="unknownIp"> Unknown IP address</label></div>
+  <button id="analyze" class="primary">Analyze change</button>
+  <div class="explain">The demo generates IAM-style events and evaluates them against each role's approved permission baseline.</div>
+ </section>
+ <section class="panel"><h2>Detection workflow</h2><ol id="trace" class="trace"></ol></section>
+ <section class="panel" aria-live="polite"><h2>Risk assessment</h2><div id="alert"></div></section>
+ <section class="panel full"><h2>Approved permission baseline</h2><p class="sub" style="margin:-7px 0 12px">Current demo baseline by role. Approving a change adds it; revoking removes it when present.</p><div class="table-wrap"><table><thead><tr><th>User / role</th><th>Approved permissions</th><th>Count</th></tr></thead><tbody id="baseline"></tbody></table></div></section>
+ <section class="panel full"><div class="top"><div><h2 style="margin-bottom:3px">Review audit log</h2><p class="sub">Decision history for the simulated events</p></div><button id="export" class="small">Export audit JSON</button></div><div id="audit"><p class="empty">No review decisions yet.</p></div></section>
+</div>
+<p class="foot">Prototype note: risk scoring uses transparent rule-based heuristics, not a trained machine-learning model. A production version would connect to cloud audit logs, IAM APIs and an ML/anomaly-detection pipeline.</p>
+</main>
+<script>
+const initialUsers={
+ "arun (Developer)":["s3:GetObject","logs:ReadLogs","lambda:UpdateFunction"],
+ "meena (Analyst)":["s3:GetObject","athena:RunQuery"],
+ "ravi (Intern)":["logs:ReadLogs"]
+};
+const permissionRisk={"logs:ReadLogs":5,"s3:GetObject":10,"athena:RunQuery":10,"lambda:UpdateFunction":20,"s3:DeleteBucket":35,"iam:AttachUserPolicy":45,"AdministratorAccess":55};
+const initialEvents=[
+ {u:"ravi (Intern)",p:"AdministratorAccess",h:2,t:false,ip:true},
+ {u:"meena (Analyst)",p:"s3:DeleteBucket",h:11,t:false,ip:false},
+ {u:"arun (Developer)",p:"lambda:UpdateFunction",h:11,t:true,ip:false}
+];
+let users=clone(initialUsers),events=clone(initialEvents),audit=[],selected=0,running=true,total=events.length,timer=null;
+const $=id=>document.getElementById(id);
+function clone(x){return JSON.parse(JSON.stringify(x))}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function assess(e){
+ const inBase=users[e.u].includes(e.p),reasons=[];let score=0;
+ const add=(n,msg)=>{score+=n;reasons.push({n,msg})};
+ if(inBase)add(0,"Permission is already in the approved baseline");
+ else add(permissionRisk[e.p]??25,"Permission is outside the role baseline; sensitivity weight applied");
+ if(!e.t&&!inBase)add(20,"No approved change ticket was supplied");
+ if(e.h<7||e.h>19)add(15,"Change occurred outside normal office hours");
+ if(e.ip)add(15,"Change originated from an unknown IP address");
+ if(e.t&&!inBase)add(-10,"Approved ticket reduces the risk score");
+ if(e.p==="AdministratorAccess"&&!inBase&&!e.t){score=Math.max(score,75);reasons.push({n:0,msg:"Critical rule: unapproved administrator access is classified as High risk"})}
+ score=Math.max(0,Math.min(100,score));
+ const level=score>=70?"High":score>=35?"Medium":"Low";
+ return {inBase,score,level,reasons};
+}
+function addEvent(e){events.unshift({...e,id:Date.now()+Math.random(),created:new Date().toISOString()});total++;if(events.length>40)events.pop();selected=0;render()}
+function render(){
+ const high=events.filter(e=>assess(e).level==="High").length;
+ const drift=events.filter(e=>!e.decision&&!assess(e).inBase).length;
+ $("mTotal").textContent=total;$("mHigh").textContent=high;$("mDrift").textContent=drift;$("mRevoked").textContent=audit.filter(a=>a.action==="Revoked").length;
+ $("statusText").textContent=running?"Monitoring active":"Monitoring paused";$("statusDot").className=running?"dot":"dot off";$("toggle").textContent=running?"Pause monitoring":"Resume monitoring";
+ $("eventList").innerHTML=events.map((e,i)=>{let r=assess(e);return `<button class="event" data-index="${i}" aria-pressed="${i===selected}"><span><strong>${esc(e.u)}</strong><small>${esc(e.p)} · ${String(e.h).padStart(2,"0")}:00 ${e.decision?"· "+e.decision:""}</small></span><span class="risk ${r.level}">${r.level} · ${r.score}</span></button>`}).join("");
+ const e=events[selected];if(!e)return;const r=e.frozen||assess(e);
+ const trace=[
+ ["Collect IAM event",`${e.u} was assigned ${e.p} at ${String(e.h).padStart(2,"0")}:00.`],
+ ["Normalize event",`Ticket: ${e.t?"present":"not supplied"} · Source IP: ${e.ip?"unknown":"known"}.`],
+ ["Compare baseline",r.inBase?"Permission exists in this role's approved baseline.":"New permission is not in this role's approved baseline."],
+ ["Evaluate context",`${e.h<7||e.h>19?"Off-hours activity detected.":"Office-hours activity."} ${e.ip?"Unknown source detected.":"Known source."}`],
+ ["Calculate risk",`Risk score ${r.score}/100 · ${r.level} severity.`],
+ ["Recommend action",r.level==="High"?"Escalate for urgent administrator review.":r.level==="Medium"?"Review ticket and business justification.":"Record event and continue monitoring."]
+ ];
+ $("trace").innerHTML=trace.map(x=>`<li><b>${esc(x[0])}</b><span>${esc(x[1])}</span></li>`).join("");
+ const color=r.level==="High"?"var(--red)":r.level==="Medium"?"var(--amber)":"var(--green)";
+ $("alert").innerHTML=`<div class="scoreline"><span class="score" style="color:${color}">${r.score}</span><div><b class="${r.level}">${r.level} risk</b><div class="muted" style="font-size:11px">Risk score / 100</div></div></div><div class="meter"><i style="width:${r.score}%;background:${color}"></i></div><b>Detection reasons</b><ul class="reason">${r.reasons.map(x=>`<li>${x.n>0?"+":""}${x.n} · ${esc(x.msg)}</li>`).join("")}</ul>`+
+ (e.decision?`<div class="explain"><b>Decision recorded: ${esc(e.decision)}</b><br>${esc(e.decisionNote||"")}</div>`:`<div class="button-row"><button class="good" data-action="Approved">Approve change</button><button class="danger" data-action="Revoked">Revoke access</button></div><p class="muted" style="font-size:11px;margin-top:8px">Approve adds the permission to the demo baseline. Revoke removes it if already present and records the decision.</p>`);
+ $("baseline").innerHTML=Object.entries(users).map(([u,ps])=>`<tr><td>${esc(u)}</td><td>${ps.map(esc).join(", ")}</td><td>${ps.length}</td></tr>`).join("");
+ $("audit").innerHTML=audit.length?audit.map(a=>`<div class="log-item"><span><b>${esc(a.action)}</b> · ${esc(a.permission)}<br><small>${esc(a.user)} · ${esc(a.note)}</small></span><small>${new Date(a.time).toLocaleString()}</small></div>`).join(""):'<p class="empty">No review decisions yet.</p>';
+}
+function decide(action){
+ const e=events[selected];if(!e||e.decision)return;
+ if(action==="Approved"&&!users[e.u].includes(e.p))users[e.u].push(e.p);
+ if(action==="Revoked")users[e.u]=users[e.u].filter(p=>p!==e.p);
+ const note=action==="Approved"?"Permission added to the approved demo baseline.": "Permission removed from the approved demo baseline if it existed; decision recorded.";
+ e.decision=action;e.decisionNote=note;e.frozen=assess(e);
+ audit.unshift({action,user:e.u,permission:e.p,note,time:new Date().toISOString(),risk:e.frozen.score});
+ render();
+}
+function populate(){
+ $("user").innerHTML=Object.keys(users).map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join("");
+ $("permission").innerHTML=Object.keys(permissionRisk).map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join("");
+}
+function reset(){users=clone(initialUsers);events=clone(initialEvents);audit=[];selected=0;total=events.length;render()}
+function tick(){
+ if(!running)return;
+ const names=Object.keys(users),u=names[Math.floor(Math.random()*names.length)],normal=Math.random()<.58;
+ const p=normal?users[u][Math.floor(Math.random()*users[u].length)]:Object.keys(permissionRisk)[Math.floor(Math.random()*Object.keys(permissionRisk).length)];
+ addEvent({u,p,h:normal?11:[2,23][Math.floor(Math.random()*2)],t:Math.random()<(normal?.8:.18),ip:!normal&&Math.random()<.45});
+}
+$("toggle").addEventListener("click",()=>{running=!running;render()});
+$("reset").addEventListener("click",reset);
+$("analyze").addEventListener("click",()=>addEvent({u:$("user").value,p:$("permission").value,h:Number($("hour").value),t:$("ticket").checked,ip:$("unknownIp").checked}));
+$("eventList").addEventListener("click",ev=>{const b=ev.target.closest("[data-index]");if(b){selected=Number(b.dataset.index);render()}});
+$("alert").addEventListener("click",ev=>{const b=ev.target.closest("[data-action]");if(b)decide(b.dataset.action)});
+$("export").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),mode:"simulated",audit},null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="permission-drift-audit.json";a.click();URL.revokeObjectURL(url)});
+populate();render();timer=setInterval(tick,6500);
+</script></body></html>
